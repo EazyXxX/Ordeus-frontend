@@ -456,7 +456,7 @@ export function DiaryGraph() {
           folders={folders.data ?? []}
           allNotes={allNotes}
           onClose={() => setOpened(null)}
-          onSave={(input, images) => saveNote(opened, input, images)}
+          onSave={(input, images, drawings) => saveNote(opened, input, images, drawings)}
           onDelete={() => {
             removeNote(opened)
             setOpened(null)

@@ -194,7 +194,7 @@ export function DiaryJournal() {
           folders={folders.data ?? []}
           allNotes={allNotes.data ?? []}
           onClose={() => setEditing(null)}
-          onSave={(input, images) => saveNote(editing.note, input, images)}
+          onSave={(input, images, drawings) => saveNote(editing.note, input, images, drawings)}
           onDelete={() => {
             if (editing.note) removeNote(editing.note)
             setEditing(null)

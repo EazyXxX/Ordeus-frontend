@@ -28,7 +28,7 @@ import {
 import { t } from '@/i18n'
 import { cn } from '@/lib/utils'
 import * as api from './api'
-import { BOARD_QUERY_KEY, type Board, type Card, type Column } from './api'
+import { boardKey, type Board, type Card, type Column } from './api'
 import { cardClass } from './appearance'
 import { cardIndex, filterColumns, findCard, findCardColumn, isFiltering, placeCard, type TaskFilter } from './board-state'
 import { CardContent } from './cardFace'
@@ -59,14 +59,17 @@ const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
 
 type KanbanBoardProps = {
   columns: Column[]
+  projectId?: string
+  closedColumnIds: ReadonlySet<string>
   filter: TaskFilter
   sort: CardSort
   save: UseMutateFunction<unknown, Error, () => Promise<unknown>>
   onOpenCard: (card: Card) => void
 }
 
-export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCard }: KanbanBoardProps) {
+export function KanbanBoard({ columns: pageColumns, projectId, closedColumnIds, filter, sort, save, onOpenCard }: KanbanBoardProps) {
   const queryClient = useQueryClient()
+  const queryKey = boardKey(projectId)
   // While dragging, the board renders this copy, so a card can visibly change
   // columns before anything is saved.
   const [draft, setDraft] = useState<Column[] | null>(null)
@@ -84,7 +87,7 @@ export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCa
   // Read from the cache, because the page hears about a drop only after a tick.
   // Until then the board would put the card back, and the drop animation would
   // aim at the old place while the card appears at the new one.
-  const savedColumns = queryClient.getQueryData<Board>(BOARD_QUERY_KEY)?.columns ?? pageColumns
+  const savedColumns = queryClient.getQueryData<Board>(queryKey)?.columns ?? pageColumns
   const columns = draft ?? savedColumns
   // Order is saved by position in the whole column, so dragging a filtered,
   // partial list could not place a card correctly.
@@ -97,14 +100,15 @@ export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCa
     [draft, savedColumns, arrange, filter],
   )
   const activeCard = activeId ? findCard(columns, activeId) : undefined
+  const groupByCategory = sort !== 'urgency'
   const activeColumn = columns.find((column) => column.id === activeId)
 
   function finishDrag(next: Column[] | null, action?: () => Promise<unknown>) {
     if (next && action) {
-      void queryClient.cancelQueries({ queryKey: BOARD_QUERY_KEY })
-      queryClient.setQueryData(BOARD_QUERY_KEY, { columns: next })
+      void queryClient.cancelQueries({ queryKey, exact: true })
+      queryClient.setQueryData(queryKey, { columns: next })
       save(action, {
-        onError: () => queryClient.setQueryData(BOARD_QUERY_KEY, { columns: savedColumns }),
+        onError: () => queryClient.setQueryData(queryKey, { columns: savedColumns }),
       })
     }
     setDraft(null)
@@ -176,8 +180,9 @@ export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCa
               key={column.id}
               column={column}
               totalCards={columns.find(({ id }) => id === column.id)?.cards.length ?? 0}
-              grouped={shows(column.id) && sort !== 'urgency'}
-              showCategory={shows(column.id) && sort === 'urgency'}
+              grouped={shows(column.id) && groupByCategory}
+              showCategory={shows(column.id) && !groupByCategory}
+              closed={closedColumnIds.has(column.id)}
               activeId={activeId}
               dragDisabled={filtering}
               onAddCard={(title) => save(() => api.createCard(column.id, title))}
@@ -192,7 +197,7 @@ export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCa
           <InlineAdd
             label={t('tasks.addColumn')}
             placeholder={t('tasks.columnName')}
-            onSubmit={(title) => save(() => api.createColumn(title))}
+            onSubmit={(title) => save(() => api.createColumn(title, projectId))}
           />
         </div>
       </div>
@@ -200,7 +205,7 @@ export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCa
       <DragOverlay>
         {activeCard && (
           <div className={cn(cardClass(activeCard.color), 'cursor-grabbing shadow-lg')}>
-            <CardContent card={activeCard} />
+            <CardContent card={activeCard} closed={closedColumnIds.has(activeCard.columnId)} />
           </div>
         )}
         {activeColumn && (
@@ -208,7 +213,7 @@ export function KanbanBoard({ columns: pageColumns, filter, sort, save, onOpenCa
             <p className="flex h-8 items-center truncate pl-1 text-sm font-medium">{activeColumn.title}</p>
             {activeColumn.cards.map((card) => (
               <div key={card.id} className={cardClass(card.color)}>
-                <CardContent card={card} />
+                <CardContent card={card} closed={closedColumnIds.has(card.columnId)} />
               </div>
             ))}
           </div>

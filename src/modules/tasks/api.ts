@@ -13,6 +13,7 @@ export type CardInput = {
   title: string
   description: string
   category: string
+  tags: string[]
   color: Color
   priority: Priority
   dueDate: string | null
@@ -32,6 +33,8 @@ export type Column = {
   color: Color
   cards: Card[]
 }
+
+export type Project = { id: string; title: string }
 
 export type Board = { columns: Column[] }
 
@@ -59,6 +62,10 @@ export type Report = {
 }
 
 export const BOARD_QUERY_KEY = ['kanban', 'board']
+export const PROJECTS_KEY = ['kanban', 'projects']
+export const boardKey = (projectId?: string) => projectId ? [...BOARD_QUERY_KEY, projectId] : BOARD_QUERY_KEY
+export const PROJECTS_PATH = '/tasks/projects'
+export const projectPath = (id: string) => `${PROJECTS_PATH}/${id}`
 export const REPORTS_KEY = ['kanban', 'reports']
 export const CAPTURES_KEY = ['kanban', 'captures']
 
@@ -73,8 +80,12 @@ function send<T = void>(path: string, method: string, body?: unknown) {
 }
 
 export const fetchBoard = () => request<Board>(`${BASE}/board`)
+export const fetchProjectBoard = (id: string) => request<Board>(`${BASE}/board?${new URLSearchParams({ project: id })}`)
+export const fetchProjects = () => request<Project[]>(`${BASE}/projects`)
+export const createProject = (title: string) => send<Project>('/projects', 'POST', { title })
+export const renameProject = (id: string, title: string) => send(`/projects/${id}`, 'PATCH', { title })
 
-export const createColumn = (title: string) => send('/columns', 'POST', { title })
+export const createColumn = (title: string, projectId?: string) => send('/columns', 'POST', { title, projectId })
 export const updateColumn = (id: string, changes: { title?: string; color?: Color }) =>
   send(`/columns/${id}`, 'PATCH', changes)
 export const deleteColumn = (id: string) => send(`/columns/${id}`, 'DELETE')
@@ -85,7 +96,7 @@ export const createReport = (week: string, timeZone: string) => send<Report>('/r
 export const deleteReport = (week: string) => send(`/reports/${week}`, 'DELETE')
 
 export const createCard = (columnId: string, title: string) => send('/cards', 'POST', { columnId, title })
-export const updateCard = (id: string, input: CardInput) => send(`/cards/${id}`, 'PATCH', input)
+export const updateCard = (id: string, input: CardInput, columnId?: string) => send(`/cards/${id}`, 'PATCH', { ...input, columnId })
 export const deleteCard = (id: string) => send(`/cards/${id}`, 'DELETE')
 export const moveCard = (id: string, columnId: string, index: number) =>
   send(`/cards/${id}/move`, 'POST', { columnId, index })

@@ -4,6 +4,7 @@ import { locale, t } from '@/i18n'
 import type { Color } from '@/lib/colors'
 import { localDate } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import type { Column } from './api'
 
 export const COLOR_EDGE: Record<Color, string> = {
   gray: 'border-l-neutral-400',
@@ -38,8 +39,14 @@ export const PRIORITY_ICONS: Record<Exclude<Priority, 'none'>, { icon: LucideIco
   urgent: { icon: ChevronsUp, className: 'text-red-500' },
 }
 
-export function isOverdue(dueDate: string | null) {
-  return dueDate !== null && dueDate < localDate(new Date())
+const CLOSED_COLUMN_TITLES = new Set(['готово', 'done', 'архив', 'в архиве', 'archive', 'archived'])
+
+export function isClosedColumn(column: Column, doneColumnId?: string | null) {
+  return column.id === doneColumnId || CLOSED_COLUMN_TITLES.has(column.title.trim().toLowerCase())
+}
+
+export function isOverdue(dueDate: string | null, closed: boolean) {
+  return !closed && dueDate !== null && dueDate < localDate(new Date())
 }
 
 const dueFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })

@@ -1,3 +1,4 @@
+import { projectPath } from '@/modules/tasks/api'
 import { useState, type FormEvent } from 'react'
 import { CheckSquare, Plus } from 'lucide-react'
 import { Link } from 'react-router'
@@ -42,7 +43,7 @@ export function DayPanel({ date, notes, tasks, onQuickAdd, onOpenNote, onNewNote
           {tasks.map((task) => (
             <Link
               key={task.id}
-              to={`/tasks?card=${task.id}`}
+              to={`${task.projectId ? projectPath(task.projectId) : '/tasks'}?card=${task.id}`}
               className="flex items-center gap-2 rounded-md border p-2 text-sm outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
             >
               <CheckSquare className="size-4 shrink-0 text-muted-foreground" aria-hidden />

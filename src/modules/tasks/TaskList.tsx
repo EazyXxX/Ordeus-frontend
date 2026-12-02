@@ -8,6 +8,7 @@ import type { Card, Column } from './api'
 import { compareCategories, compareUrgency, type CardSort } from './categories'
 import { COLOR_EDGE, formatDue, isOverdue, PRIORITY_ICONS, PRIORITY_LABELS } from './appearance'
 import { InlineAdd } from './InlineAdd'
+import { TaskTags } from './TaskTags'
 
 type SortKey = 'title' | 'status' | 'category' | 'priority' | 'due'
 type Sort = { key: SortKey; direction: 1 | -1 }
@@ -73,6 +74,7 @@ type TaskListProps = {
   columns: Column[]
   // Where the list starts. Its column headers sort it further.
   cardSort: CardSort
+  closedColumnIds: ReadonlySet<string>
   // Whether the list has a category column at all.
   categories: boolean
   showsCategory: (columnId: string) => boolean
@@ -80,7 +82,7 @@ type TaskListProps = {
   onOpenCard: (card: Card) => void
 }
 
-export function TaskList({ columns, cardSort, categories, showsCategory, onAddCard, onOpenCard }: TaskListProps) {
+export function TaskList({ columns, cardSort, closedColumnIds, categories, showsCategory, onAddCard, onOpenCard }: TaskListProps) {
   const [sort, setSort] = useState<Sort>(SORT_OF[cardSort])
 
   const rows = useMemo(() => {
@@ -144,6 +146,7 @@ export function TaskList({ columns, cardSort, categories, showsCategory, onAddCa
                       >
                         {card.title}
                       </button>
+                      <TaskTags tags={card.tags} />
                       {category && <span className="hidden truncate text-xs text-muted-foreground sm:block lg:hidden">{category}</span>}
                       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:hidden">
                         <span className="flex items-center gap-1.5">
@@ -161,7 +164,7 @@ export function TaskList({ columns, cardSort, categories, showsCategory, onAddCa
                           <span
                             className={cn(
                               'flex items-center gap-1',
-                              isOverdue(card.dueDate) && 'font-medium text-destructive',
+                              isOverdue(card.dueDate, closedColumnIds.has(column.id)) && 'font-medium text-destructive',
                             )}
                           >
                             <CalendarDays className="size-3.5" aria-hidden />
@@ -196,7 +199,7 @@ export function TaskList({ columns, cardSort, categories, showsCategory, onAddCa
                         <span
                           className={cn(
                             'flex items-center gap-1 text-xs',
-                            isOverdue(card.dueDate) ? 'font-medium text-destructive' : 'text-muted-foreground',
+                            isOverdue(card.dueDate, closedColumnIds.has(column.id)) ? 'font-medium text-destructive' : 'text-muted-foreground',
                           )}
                         >
                           <CalendarDays className="size-3.5" aria-hidden />

@@ -9,11 +9,12 @@ import { CardContent } from './cardFace'
 type KanbanCardProps = {
   card: Card
   showCategory: boolean
+  closed: boolean
   dragDisabled: boolean
   onOpen: () => void
 }
 
-export function KanbanCard({ card, showCategory, dragDisabled, onOpen }: KanbanCardProps) {
+export function KanbanCard({ card, showCategory, closed, dragDisabled, onOpen }: KanbanCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card' },
@@ -37,7 +38,7 @@ export function KanbanCard({ card, showCategory, dragDisabled, onOpen }: KanbanC
       {...listeners}
       onClick={onOpen}
     >
-      <CardContent card={card} showCategory={showCategory} />
+      <CardContent card={card} showCategory={showCategory} closed={closed} />
     </button>
   )
 }

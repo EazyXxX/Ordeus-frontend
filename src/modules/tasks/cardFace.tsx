@@ -2,15 +2,17 @@ import { AlignLeft, CalendarDays, CheckSquare } from 'lucide-react'
 
 import { t } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { TaskTags } from './TaskTags'
 import type { Card } from './api'
 import { formatDue, isOverdue, PRIORITY_ICONS, PRIORITY_LABELS } from './appearance'
 
 type CardContentProps = {
   card: Card
   showCategory?: boolean
+  closed: boolean
 }
 
-export function CardContent({ card, showCategory }: CardContentProps) {
+export function CardContent({ card, showCategory, closed }: CardContentProps) {
   const done = card.checklist.filter((item) => item.done).length
   const total = card.checklist.length
   const priority = card.priority === 'none' ? null : PRIORITY_ICONS[card.priority]
@@ -20,6 +22,7 @@ export function CardContent({ card, showCategory }: CardContentProps) {
   return (
     <>
       <span className="block text-sm break-words">{card.title}</span>
+      <TaskTags tags={card.tags} />
       {hasMeta && (
         <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {priority && (
@@ -30,7 +33,7 @@ export function CardContent({ card, showCategory }: CardContentProps) {
             />
           )}
           {card.dueDate && (
-            <span className={cn('flex items-center gap-1', isOverdue(card.dueDate) && 'font-medium text-destructive')}>
+            <span className={cn('flex items-center gap-1', isOverdue(card.dueDate, closed) && 'font-medium text-destructive')}>
               <CalendarDays className="size-3.5" aria-hidden />
               {formatDue(card.dueDate)}
             </span>

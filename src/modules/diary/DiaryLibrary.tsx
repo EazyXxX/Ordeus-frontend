@@ -86,6 +86,7 @@ export function DiaryLibrary() {
           )}
           <CaptureStatus
             active={active}
+            queuePath="/diary/queue"
             failed={failed}
             activeLabel={t('diary.organizing')}
             failedLabel={t('diary.organizeFailedKept')}
@@ -142,7 +143,7 @@ export function DiaryLibrary() {
           folders={folders.data ?? []}
           allNotes={allNotes.data ?? []}
           onClose={() => setEditing(null)}
-          onSave={(input, images) => saveNote(editing.note, input, images)}
+          onSave={(input, images, drawings) => saveNote(editing.note, input, images, drawings)}
           onDelete={() => {
             if (editing.note) removeNote(editing.note)
             setEditing(null)

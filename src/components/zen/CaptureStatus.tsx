@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { Loader2 } from 'lucide-react'
 
 import { t } from '@/i18n'
 import { Button } from '@/components/ui/button'
-import type { Capture } from './useCaptures'
+import { CANCELLED_CAPTURE, type Capture } from './useCaptures'
 
 type CaptureStatusProps = {
   active: number
   failed: Capture[]
   activeLabel: string
+  queuePath?: string
   failedLabel: string
   queryKey: QueryKey
   onRetry: (id: string) => Promise<unknown>
@@ -29,6 +31,7 @@ export function CaptureStatus({
   active,
   failed,
   activeLabel,
+  queuePath,
   failedLabel,
   queryKey,
   onRetry,
@@ -47,21 +50,28 @@ export function CaptureStatus({
 
   if (active === 0 && failed.length === 0) return null
 
+  const status = (
+    <>
+      <Loader2 className="size-4 animate-spin" aria-hidden />
+      {activeLabel}: {active}
+    </>
+  )
+  const statusClass = 'flex items-center gap-2 text-sm text-muted-foreground'
+
   return (
     <div className="flex flex-col gap-2">
-      {active > 0 && (
-        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          {activeLabel}: {active}
-        </p>
-      )}
+      {active > 0 && (queuePath ? (
+        <Link to={queuePath} state={{ from: '/diary' }} className={`${statusClass} self-start rounded-sm underline underline-offset-4`}>
+          {status}
+        </Link>
+      ) : <p role="status" className={statusClass}>{status}</p>)}
       {failed.map((capture) => (
         <div key={capture.id} role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
           <p className="line-clamp-3 text-sm whitespace-pre-wrap">
-            {capture.text || t('zen.photosOnly', { count: capture.images ?? 0 })}
+            {capture.text || t('zen.attachmentsOnly', { images: capture.images ?? 0, drawings: capture.drawings ?? 0 })}
           </p>
           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-            {failedLabel} {describeError(capture.error)}
+            {capture.error === CANCELLED_CAPTURE ? t('diary.queueCancelledKept') : `${failedLabel} ${describeError(capture.error)}`}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => run(() => onRetry(capture.id))}>

@@ -17,6 +17,7 @@ import { DayDialog } from './DayDialog'
 import { DayMark } from './DayMark'
 import { ImageViewer } from './ImageViewer'
 import { imageUrl } from './images'
+import { drawingPreviewUrl } from './api'
 import { ScoreBars } from './ScoreBars'
 import { useDays } from './useDays'
 
@@ -48,7 +49,7 @@ function remember(key: string, value: string) {
 function DayEntry({ value, onMark }: { value: BookDay; onMark: () => void }) {
   const { date, notes, day } = value
   const paragraphs = (body: string) => body.split(/\n+/).filter(Boolean)
-  const [viewing, setViewing] = useState<{ images: string[]; index: number } | null>(null)
+  const [viewing, setViewing] = useState<{ urls: string[]; index: number } | null>(null)
 
   return (
     <section data-book-day={date} className="flex flex-col gap-5 scroll-mt-20">
@@ -74,6 +75,17 @@ function DayEntry({ value, onMark }: { value: BookDay; onMark: () => void }) {
               {paragraph}
             </p>
           ))}
+          {note.drawings.map((ref, index) => (
+            <button
+              key={ref.id}
+              type="button"
+              aria-label={t('note.openDrawing', { index: index + 1 })}
+              onClick={() => setViewing({ urls: note.drawings.map(drawingPreviewUrl), index })}
+              className="overflow-hidden rounded-md border bg-white outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <img src={drawingPreviewUrl(ref)} alt="" loading="lazy" decoding="async" className="max-h-[60svh] w-full object-contain" />
+            </button>
+          ))}
           {note.images.length > 0 && (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {note.images.map((id, index) => (
@@ -81,7 +93,7 @@ function DayEntry({ value, onMark }: { value: BookDay; onMark: () => void }) {
                   key={id}
                   type="button"
                   aria-label={t('note.openImage', { index: index + 1 })}
-                  onClick={() => setViewing({ images: note.images, index })}
+                  onClick={() => setViewing({ urls: note.images.map(imageUrl), index })}
                   className="aspect-[4/3] overflow-hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <img src={imageUrl(id)} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
@@ -93,7 +105,7 @@ function DayEntry({ value, onMark }: { value: BookDay; onMark: () => void }) {
       ))}
 
       {viewing && (
-        <ImageViewer urls={viewing.images.map(imageUrl)} start={viewing.index} onClose={() => setViewing(null)} />
+        <ImageViewer urls={viewing.urls} start={viewing.index} onClose={() => setViewing(null)} />
       )}
 
       {day?.summary && (

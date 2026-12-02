@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ImagePlus, Loader2, SpellCheck, Undo2, X } from 'lucide-react'
+import { ImagePlus, Loader2, Shapes, SpellCheck, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { t } from '@/i18n'
@@ -20,7 +20,19 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { hasTouchScreen } from '@/lib/utils'
 import * as api from './api'
-import { LIBRARY_KEY, type Folder, type ImageChanges, type Note, type NoteInput, type NoteRef, type NoteText } from './api'
+import { DrawingEditor } from '@/components/drawing/DrawingEditor'
+import { MAX_NOTE_DRAWINGS, previewDataUrl, type DrawingPayload } from '@/components/drawing/drawing'
+import {
+  drawingPreviewUrl,
+  LIBRARY_KEY,
+  type DrawingChanges,
+  type Folder,
+  type ImageChanges,
+  type Note,
+  type NoteInput,
+  type NoteRef,
+  type NoteText,
+} from './api'
 import { FolderPicker, TagPicker } from './NoteLabels'
 import { ImageViewer } from './ImageViewer'
 import { imageUrl, isImage, MAX_NOTE_IMAGES } from './images'
@@ -32,6 +44,14 @@ function dailyTitle(date: string) {
   return `${day}.${month}.${year} — `
 }
 
+type DrawingTile = {
+  key: string
+  // Saved schemes have an id; a scheme drawn or redrawn here has its payload.
+  id?: string
+  drawing?: DrawingPayload
+  url: string
+}
+
 type NoteDialogProps = {
   note: Note | null
   // Prefills the day of a new note.
@@ -39,7 +59,7 @@ type NoteDialogProps = {
   folders: Folder[]
   allNotes: Note[]
   onClose: () => void
-  onSave: (input: NoteInput, images: ImageChanges) => void
+  onSave: (input: NoteInput, images: ImageChanges, drawings: DrawingChanges) => void
   onDelete: () => void
 }
 
@@ -72,6 +92,41 @@ export function NoteDialog({ note, defaultDailyDate = '', folders, allNotes, onC
     })),
   ]
   const roomForImages = MAX_NOTE_IMAGES - imageTiles.length
+
+  // Schemes: the saved ones by id, each maybe redrawn here, plus new ones. Like
+  // pictures, they change on the server only when the note is saved.
+  const [drawings, setDrawings] = useState<DrawingTile[]>(() =>
+    (note?.drawings ?? []).map((ref) => ({ key: ref.id, id: ref.id, url: drawingPreviewUrl(ref) })),
+  )
+  const [removedDrawings, setRemovedDrawings] = useState<string[]>([])
+  const [drawingOpen, setDrawingOpen] = useState<{ key: string | null; scene: DrawingPayload['scene'] | null } | null>(null)
+  const [loadingDrawing, setLoadingDrawing] = useState<string | null>(null)
+
+  async function openDrawing(tile: DrawingTile) {
+    if (tile.drawing) return setDrawingOpen({ key: tile.key, scene: tile.drawing.scene })
+    setLoadingDrawing(tile.key)
+    try {
+      const { scene } = await api.fetchDrawing(tile.id!)
+      setDrawingOpen({ key: tile.key, scene })
+    } catch {
+      toast.error(t('drawing.loadFailed'))
+    } finally {
+      setLoadingDrawing(null)
+    }
+  }
+
+  function saveDrawing(drawing: DrawingPayload) {
+    const key = drawingOpen?.key
+    const url = previewDataUrl(drawing.preview)
+    if (key) setDrawings(drawings.map((tile) => (tile.key === key ? { ...tile, drawing, url } : tile)))
+    else setDrawings([...drawings, { key: crypto.randomUUID(), drawing, url }])
+    setDrawingOpen(null)
+  }
+
+  function removeDrawing(tile: DrawingTile) {
+    setDrawings(drawings.filter((other) => other.key !== tile.key))
+    if (tile.id) setRemovedDrawings([...removedDrawings, tile.id])
+  }
 
   function addImages(files: File[]) {
     const images = files.filter(isImage)
@@ -144,7 +199,11 @@ export function NoteDialog({ note, defaultDailyDate = '', folders, allNotes, onC
       tags: [...tags, tagDraft.trim()].filter(Boolean),
       linkIds: links.map((link) => link.id),
       dailyDate: dailyDate || null,
-    }, { added: addedImages, removed: removedImages })
+    }, { added: addedImages, removed: removedImages }, {
+      added: drawings.flatMap((tile) => (!tile.id && tile.drawing ? [tile.drawing] : [])),
+      updated: drawings.flatMap((tile) => (tile.id && tile.drawing ? [{ id: tile.id, drawing: tile.drawing }] : [])),
+      removed: removedDrawings,
+    })
     onClose()
   }
 
@@ -226,6 +285,45 @@ export function NoteDialog({ note, defaultDailyDate = '', folders, allNotes, onC
                 <p className="text-xs text-muted-foreground">
                   {t('note.imagesHint', { count: imageTiles.length, max: MAX_NOTE_IMAGES })}
                 </p>
+                <div role="list" aria-label={t('note.drawings')} className="flex gap-2 overflow-x-auto pb-1">
+                  {drawings.map((tile, index) => (
+                    <div key={tile.key} role="listitem" className="group relative h-20 w-28 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={t('note.openDrawing', { index: index + 1 })}
+                        disabled={loadingDrawing !== null}
+                        onClick={() => void openDrawing(tile)}
+                        className="flex size-full items-center justify-center overflow-hidden rounded-md border bg-white outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {loadingDrawing === tile.key ? (
+                          <Loader2 className="size-4 animate-spin text-neutral-500" aria-hidden />
+                        ) : (
+                          <img src={tile.url} alt="" loading="lazy" className="size-full object-contain p-1" />
+                        )}
+                      </button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="icon-xs"
+                        aria-label={t('note.removeDrawing', { index: index + 1 })}
+                        onClick={() => removeDrawing(tile)}
+                        className="absolute top-1 right-1 opacity-90 shadow-sm pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+                      >
+                        <X />
+                      </Button>
+                    </div>
+                  ))}
+                  {drawings.length < MAX_NOTE_DRAWINGS && (
+                    <button
+                      type="button"
+                      onClick={() => setDrawingOpen({ key: null, scene: null })}
+                      className="flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-md border border-dashed text-xs text-muted-foreground outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Shapes className="size-5" aria-hidden />
+                      {t('note.addDrawing')}
+                    </button>
+                  )}
+                </div>
                 <input
                   ref={fileInput}
                   type="file"
@@ -318,6 +416,10 @@ export function NoteDialog({ note, defaultDailyDate = '', folders, allNotes, onC
             </div>
           </DialogFooter>
         </form>
+
+        {drawingOpen && (
+          <DrawingEditor initial={drawingOpen.scene} onSave={saveDrawing} onClose={() => setDrawingOpen(null)} />
+        )}
 
         {viewing !== null && (
           <ImageViewer urls={imageTiles.map((tile) => tile.url)} start={viewing} onClose={() => setViewing(null)} />

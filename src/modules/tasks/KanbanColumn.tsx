@@ -38,6 +38,7 @@ type KanbanColumnProps = {
   grouped: boolean
   // Whether each card names its category, for when there are no headings.
   showCategory: boolean
+  closed: boolean
   activeId: string | null
   dragDisabled: boolean
   onAddCard: (title: string) => void
@@ -52,6 +53,7 @@ export function KanbanColumn({
   totalCards,
   grouped,
   showCategory,
+  closed,
   activeId,
   dragDisabled,
   onAddCard,
@@ -148,6 +150,7 @@ export function KanbanColumn({
               <KanbanCard
                 card={card}
                 showCategory={showCategory}
+                closed={closed}
                 dragDisabled={dragDisabled}
                 onOpen={() => onOpenCard(card)}
               />

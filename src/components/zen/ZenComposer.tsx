@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowUp, ImagePlus, Loader2, Mic, Sparkles, Square, X } from 'lucide-react'
+import { ArrowUp, ImagePlus, Loader2, Mic, Shapes, Sparkles, Square, X } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
 import { toast } from 'sonner'
 
 import { t } from '@/i18n'
 import { useCurrentUser } from '@/app/account/session'
 import { Button } from '@/components/ui/button'
+import { DrawingEditor } from '@/components/drawing/DrawingEditor'
+import { previewDataUrl, type DrawingPayload } from '@/components/drawing/drawing'
 import { cn } from '@/lib/utils'
 import { ModelSelector } from './ModelSelector'
 import { VoiceWaveform } from './VoiceWaveform'
@@ -47,9 +50,12 @@ type ZenComposerProps = {
   acceptedTitle: string
   acceptedDescription: string
   active: number
+  queuePath?: string
   // How many pictures a capture may carry. Without it the composer takes none.
   maxImages?: number
-  onSubmit: (text: string, images: File[]) => Promise<unknown>
+  // How many schemes a capture may carry. Without it there is no drawing.
+  maxDrawings?: number
+  onSubmit: (text: string, images: File[], drawings: DrawingPayload[]) => Promise<unknown>
   onSent: () => void
 }
 
@@ -62,10 +68,13 @@ export function ZenComposer({
   acceptedTitle,
   acceptedDescription,
   active,
+  queuePath,
   maxImages = 0,
+  maxDrawings = 0,
   onSubmit,
   onSent,
 }: ZenComposerProps) {
+  const { pathname } = useLocation()
   const textarea = useRef<HTMLTextAreaElement>(null)
   const user = useCurrentUser()
   const key = draftKey(section, user.id)
@@ -73,6 +82,9 @@ export function ZenComposer({
   const textValue = useRef(text)
   // Pictures are not part of the saved draft: they would not fit in storage.
   const [images, setImages] = useState<File[]>([])
+  const [drawings, setDrawings] = useState<DrawingPayload[]>([])
+  // null draws a new scheme, a number redraws that one.
+  const [drawing, setDrawing] = useState<number | null | undefined>(undefined)
   const fileInput = useRef<HTMLInputElement>(null)
   const imageUrls = useMemo(() => images.map((file) => URL.createObjectURL(file)), [images])
   useEffect(() => () => imageUrls.forEach((url) => URL.revokeObjectURL(url)), [imageUrls])
@@ -102,11 +114,13 @@ export function ZenComposer({
   }
 
   const { mutate: submit, isPending, isError, isSuccess, reset } = useMutation({
-    mutationFn: ({ value, pictures }: { value: string; pictures: File[] }) => onSubmit(value, pictures),
+    mutationFn: ({ value, pictures, schemes }: { value: string; pictures: File[]; schemes: DrawingPayload[] }) =>
+      onSubmit(value, pictures, schemes),
     onSuccess: () => {
       textValue.current = ''
       setText('')
       setImages([])
+      setDrawings([])
       writeDraft(key, '')
       textarea.current?.focus()
       toast.success(acceptedTitle, { description: acceptedDescription })
@@ -133,7 +147,9 @@ export function ZenComposer({
   function send() {
     voice.clearError()
     const value = text.trim()
-    if ((value || images.length > 0) && !isPending) submit({ value, pictures: images })
+    if ((value || images.length > 0 || drawings.length > 0) && !isPending) {
+      submit({ value, pictures: images, schemes: drawings })
+    }
   }
 
   function statusText() {
@@ -178,6 +194,37 @@ export function ZenComposer({
           }}
           className="field-sizing-content max-h-[55svh] min-h-28 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-base leading-relaxed outline-none placeholder:text-muted-foreground"
         />
+        {drawings.length > 0 && (
+          <div role="list" aria-label={t('note.drawings')} className="flex gap-2 overflow-x-auto px-4 pb-2">
+            {drawings.map((scheme, index) => (
+              <div key={index} role="listitem" className="relative h-16 w-24 shrink-0">
+                <button
+                  type="button"
+                  aria-label={t('note.openDrawing', { index: index + 1 })}
+                  className="size-full overflow-hidden rounded-md border bg-white"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setDrawing(index)
+                  }}
+                >
+                  <img src={previewDataUrl(scheme.preview)} alt="" className="size-full object-contain p-0.5" />
+                </button>
+                <Button
+                  variant="secondary"
+                  size="icon-xs"
+                  aria-label={t('note.removeDrawing', { index: index + 1 })}
+                  className="absolute top-0.5 right-0.5 shadow-sm"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    setDrawings(drawings.filter((_, other) => other !== index))
+                  }}
+                >
+                  <X />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
         {images.length > 0 && (
           <div role="list" aria-label={t('note.images')} className="flex gap-2 overflow-x-auto px-4 pb-2">
             {images.map((file, index) => (
@@ -205,25 +252,52 @@ export function ZenComposer({
           </div>
         )}
         <div className="flex items-center justify-between gap-3 p-2 pl-4">
-          <p
-            role="status"
-            className={cn(
-              'flex min-w-0 flex-1 items-center gap-1.5 text-xs',
-              isError || voice.error ? 'text-destructive' : 'text-muted-foreground',
-            )}
-          >
-            {transcribing || active > 0 ? (
+          {queuePath && active > 0 && !transcribing && !recording && !voice.error && !isError ? (
+            <Link
+              to={queuePath}
+              state={{ from: pathname }}
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-xs text-muted-foreground underline underline-offset-4"
+            >
               <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
-            ) : recording ? (
-              <span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
-            ) : (
-              <Sparkles className="size-3.5 shrink-0" aria-hidden />
-            )}
-            <span className="truncate" title={statusText()}>{statusText()}</span>
-          </p>
+              <span className="truncate" title={activeStatus(active)}>{activeStatus(active)}</span>
+            </Link>
+          ) : (
+            <p
+              role="status"
+              className={cn(
+                'flex min-w-0 flex-1 items-center gap-1.5 text-xs',
+                isError || voice.error ? 'text-destructive' : 'text-muted-foreground',
+              )}
+            >
+              {transcribing || active > 0 ? (
+                <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
+              ) : recording ? (
+                <span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
+              ) : (
+                <Sparkles className="size-3.5 shrink-0" aria-hidden />
+              )}
+              <span className="truncate" title={statusText()}>{statusText()}</span>
+            </p>
+          )}
           <div className="flex shrink-0 items-center gap-2">
             <ModelSelector />
             <span className="hidden text-xs text-muted-foreground md:inline">⌘↵</span>
+            {maxDrawings > 0 && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-lg"
+                aria-label={t('zen.addDrawing')}
+                title={t('zen.addDrawing')}
+                disabled={drawings.length >= maxDrawings}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setDrawing(null)
+                }}
+              >
+                <Shapes />
+              </Button>
+            )}
             {maxImages > 0 && (
               <>
                 <Button
@@ -273,13 +347,24 @@ export function ZenComposer({
               className="rounded-lg"
               aria-label={t('zen.saveNote')}
               onClick={send}
-              disabled={(!text.trim() && images.length === 0) || isPending}
+              disabled={(!text.trim() && images.length === 0 && drawings.length === 0) || isPending}
             >
               <ArrowUp />
             </Button>
           </div>
         </div>
       </div>
+      {drawing !== undefined && (
+        <DrawingEditor
+          initial={drawing === null ? null : drawings[drawing].scene}
+          onSave={(scheme) => {
+            setDrawings(drawing === null ? [...drawings, scheme] : drawings.map((other, index) => (index === drawing ? scheme : other)))
+            setDrawing(undefined)
+            if (isSuccess || isError) reset()
+          }}
+          onClose={() => setDrawing(undefined)}
+        />
+      )}
     </div>
   )
 }

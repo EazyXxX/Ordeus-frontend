@@ -20,6 +20,7 @@ export type CalendarTask = {
   priority: string
   columnTitle: string
   columnColor: Color
+  projectId: string | null
 }
 
 type CalendarRange = {

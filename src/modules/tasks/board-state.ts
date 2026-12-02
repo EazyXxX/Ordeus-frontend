@@ -41,10 +41,11 @@ export function placeCard(columns: Column[], cardId: string, targetId: string, i
 export type TaskFilter = {
   query: string
   priority: Priority | 'all'
+  tag: string
 }
 
-export function isFiltering({ query, priority }: TaskFilter) {
-  return query.trim() !== '' || priority !== 'all'
+export function isFiltering({ query, priority, tag }: TaskFilter) {
+  return query.trim() !== '' || priority !== 'all' || tag !== ''
 }
 
 export function filterColumns(columns: Column[], filter: TaskFilter): Column[] {
@@ -55,7 +56,8 @@ export function filterColumns(columns: Column[], filter: TaskFilter): Column[] {
     cards: column.cards.filter(
       (card) =>
         (filter.priority === 'all' || card.priority === filter.priority) &&
-        `${card.title} ${card.description}`.toLowerCase().includes(query),
+        (!filter.tag || card.tags?.some((tag) => tag.toLowerCase() === filter.tag)) &&
+        `${card.title} ${card.description} ${(card.tags ?? []).map((tag) => `#${tag}`).join(' ')}`.toLowerCase().includes(query),
     ),
   }))
 }
