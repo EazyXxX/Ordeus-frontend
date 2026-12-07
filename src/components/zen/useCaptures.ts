@@ -8,6 +8,7 @@ export type Capture = {
   status: 'pending' | 'processing' | 'failed'
   error: string
   createdAt: string
+  startedAt?: string | null
   // Pictures sent with the capture. Only the diary takes them.
   images?: number
   drawings?: number

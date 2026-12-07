@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { ArrowLeft, Loader2, X } from 'lucide-react'
 import { Link } from 'react-router'
@@ -7,8 +8,21 @@ import { t } from '@/i18n'
 import { Button } from '@/components/ui/button'
 import { CANCELLED_CAPTURE, isActive, useCaptures, type Capture, type CapturesOptions } from './useCaptures'
 
-function QueueEntry({ capture, queryKey, onCancel }: {
+function ProcessingTime({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1_000))
+  const duration = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  return <span className="tabular-nums">{t('zen.queueElapsed', { time: duration })}</span>
+}
+
+function QueueEntry({ capture, position, queryKey, onCancel }: {
   capture: Capture
+  position?: number
   queryKey: QueryKey
   onCancel: (id: string) => Promise<unknown>
 }) {
@@ -28,9 +42,10 @@ function QueueEntry({ capture, queryKey, onCancel }: {
   return (
     <li className="flex min-w-0 items-start gap-3 rounded-lg border bg-card p-3 sm:p-4">
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground">
           {capture.status === 'processing' && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-          {t(capture.status === 'processing' ? 'zen.queueProcessing' : 'zen.queueWaiting')}
+          {position === undefined ? t('zen.queueProcessing') : t('zen.queuePosition', { position })}
+          {capture.status === 'processing' && capture.startedAt && <ProcessingTime startedAt={capture.startedAt} />}
         </p>
         <p className="mt-2 line-clamp-5 text-sm wrap-anywhere whitespace-pre-wrap">
           {capture.text || t('zen.attachmentsOnly', { images: capture.images ?? 0, drawings: capture.drawings ?? 0 })}
@@ -60,6 +75,8 @@ type CaptureQueueProps = CapturesOptions & {
 export function CaptureQueue({ back, emptyMessage, onCancel, ...options }: CaptureQueueProps) {
   const { captures, isPending, isError, refetch } = useCaptures(options)
   const active = captures.filter(isActive)
+  const processing = active.filter((capture) => capture.status === 'processing')
+  const waiting = active.filter((capture) => capture.status === 'pending')
 
   return (
     <section className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
@@ -81,7 +98,14 @@ export function CaptureQueue({ back, emptyMessage, onCancel, ...options }: Captu
           <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{emptyMessage}</p>
         )}
         {active.length > 0 && (
-          <ul className="space-y-2">{active.map((capture) => <QueueEntry key={capture.id} capture={capture} queryKey={options.queryKey} onCancel={onCancel} />)}</ul>
+          <ul className="space-y-2">
+            {processing.map((capture) => (
+              <QueueEntry key={capture.id} capture={capture} queryKey={options.queryKey} onCancel={onCancel} />
+            ))}
+            {waiting.map((capture, index) => (
+              <QueueEntry key={capture.id} capture={capture} position={index + 1} queryKey={options.queryKey} onCancel={onCancel} />
+            ))}
+          </ul>
         )}
       </div>
     </section>
