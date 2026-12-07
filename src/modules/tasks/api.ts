@@ -113,6 +113,8 @@ export type DailyTask = {
   id: string
   title: string
   priority: Priority
+  color: Color
+  tags: string[]
   columnTitle: string
   projectId: string | null
   projectTitle: string | null

@@ -5,8 +5,10 @@ import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { locale, t } from '@/i18n'
 import { parseLocalDate } from '@/lib/dates'
+import { cn } from '@/lib/utils'
 import { DAILY_TASKS_KEY, fetchDailyTasks, projectPath, type DailyTask } from './api'
-import { PRIORITY_LABELS } from './appearance'
+import { COLOR_EDGE, PRIORITY_ICONS, PRIORITY_LABELS } from './appearance'
+import { TaskTags } from './TaskTags'
 
 const dateFormat = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -19,25 +21,40 @@ function DailyRows({ tasks, completed = false }: { tasks: DailyTask[]; completed
 
   return (
     <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-      {tasks.map((task) => (
-        <li key={task.id}>
-          <Link
-            to={`${task.projectId ? projectPath(task.projectId) : '/tasks'}?${new URLSearchParams({ card: task.id })}`}
-            className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-          >
-            {completed && <CheckCircle2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-            <span className="min-w-0 flex-1">
-              <span className="block break-words text-sm font-medium">{task.title}</span>
-              <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                {task.projectTitle && <span>{task.projectTitle}</span>}
-                <span>{task.columnTitle}</span>
-                {!completed && task.priority !== 'none' && <span>{PRIORITY_LABELS[task.priority]}</span>}
+      {tasks.map((task) => {
+        const priority = task.priority === 'none' ? null : PRIORITY_ICONS[task.priority]
+
+        return (
+          <li key={task.id}>
+            <Link
+              to={`${task.projectId ? projectPath(task.projectId) : '/tasks'}?${new URLSearchParams({ card: task.id })}`}
+              className={cn(
+                'flex min-h-14 items-center gap-3 border-l-4 px-4 py-3 hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                COLOR_EDGE[task.color ?? 'gray'],
+              )}
+            >
+              {completed && <CheckCircle2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="min-w-0 wrap-anywhere text-sm font-medium">{task.title}</span>
+                  {priority && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-foreground">
+                      <priority.icon className={cn('size-3.5', priority.className)} aria-hidden />
+                      {PRIORITY_LABELS[task.priority]}
+                    </span>
+                  )}
+                </span>
+                <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                  {task.projectTitle && <span className="min-w-0 wrap-anywhere">{task.projectTitle}</span>}
+                  <span className="min-w-0 wrap-anywhere">{task.columnTitle}</span>
+                </span>
+                <TaskTags tags={task.tags} />
               </span>
-            </span>
-            <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </Link>
-        </li>
-      ))}
+              <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
 }
