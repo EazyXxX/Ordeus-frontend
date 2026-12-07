@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { Loader2 } from 'lucide-react'
 
 import { t } from '@/i18n'
@@ -39,6 +39,7 @@ export function CaptureStatus({
   onKeep,
   keptKey,
 }: CaptureStatusProps) {
+  const { pathname } = useLocation()
   const queryClient = useQueryClient()
   const { mutate: run } = useMutation({
     mutationFn: (action: () => Promise<unknown>) => action(),
@@ -61,7 +62,7 @@ export function CaptureStatus({
   return (
     <div className="flex flex-col gap-2">
       {active > 0 && (queuePath ? (
-        <Link to={queuePath} state={{ from: '/diary' }} className={`${statusClass} self-start rounded-sm underline underline-offset-4`}>
+        <Link to={queuePath} state={{ from: pathname }} className={`${statusClass} self-start rounded-sm underline underline-offset-4`}>
           {status}
         </Link>
       ) : <p role="status" className={statusClass}>{status}</p>)}
@@ -71,7 +72,7 @@ export function CaptureStatus({
             {capture.text || t('zen.attachmentsOnly', { images: capture.images ?? 0, drawings: capture.drawings ?? 0 })}
           </p>
           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-            {capture.error === CANCELLED_CAPTURE ? t('diary.queueCancelledKept') : `${failedLabel} ${describeError(capture.error)}`}
+            {capture.error === CANCELLED_CAPTURE ? t('zen.queueCancelledKept') : `${failedLabel} ${describeError(capture.error)}`}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => run(() => onRetry(capture.id))}>

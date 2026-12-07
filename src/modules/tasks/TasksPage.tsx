@@ -7,6 +7,7 @@ import { useCurrentUser } from '@/app/account/session'
 import { ModeTabs } from '@/components/ModeTabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { CaptureQueue } from '@/components/zen/CaptureQueue'
 import { CaptureStatus } from '@/components/zen/CaptureStatus'
 import { useCaptures } from '@/components/zen/useCaptures'
 import * as api from './api'
@@ -18,11 +19,13 @@ import { CARD_SORTS, useTaskCategories, type CardSort } from './categories'
 import { KanbanBoard } from './KanbanBoard'
 import { TaskList } from './TaskList'
 import { TaskReports } from './TaskReports'
+import { TaskDaily } from './TaskDaily'
 import { TasksZen } from './TasksZen'
 import { Projects } from './Projects'
 import { lastProject } from './project-selection'
 import { CALENDAR_KEY } from '@/modules/calendar/api'
 
+const DAILY_PATH = '/tasks/daily'
 const LIST_PATH = '/tasks/list'
 const ZEN_PATH = '/tasks/zen'
 const REPORTS_PATH = '/tasks/reports'
@@ -55,6 +58,7 @@ const TABS = [
   { to: '/tasks', label: t('tasks.kanban') },
   { to: LIST_PATH, label: t('tasks.list') },
   { to: api.PROJECTS_PATH, label: t('tasks.projects') },
+  { to: DAILY_PATH, label: t('tasks.daily') },
   { to: REPORTS_PATH, label: t('tasks.reports') },
   // Zen stays the last tab, as in the diary.
   { to: ZEN_PATH, label: t('tasks.zen') },
@@ -73,6 +77,7 @@ function Tasks({ columns, projectId }: { columns: Column[]; projectId?: string }
     // Not returned: a failed save must report at once, not after refetch retries.
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: BOARD_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: api.DAILY_TASKS_KEY })
       void queryClient.invalidateQueries({ queryKey: CALENDAR_KEY })
     },
   })
@@ -137,6 +142,7 @@ function Tasks({ columns, projectId }: { columns: Column[]; projectId?: string }
         <div className="shrink-0 border-b px-4 py-2">
           <CaptureStatus
             active={captures.active}
+            queuePath={api.TASK_QUEUE_PATH}
             failed={captures.failed}
             activeLabel={t('tasks.creating')}
             failedLabel={t('tasks.createFailedShort')}
@@ -242,6 +248,7 @@ function Tasks({ columns, projectId }: { columns: Column[]; projectId?: string }
 }
 
 export default function TasksPage() {
+  const { state } = useLocation()
   const { id: userId } = useCurrentUser()
   const path = (useParams()['*'] ?? '').replace(/\/$/, '')
   const inProjects = path === 'projects' || path.startsWith('projects/')
@@ -254,7 +261,18 @@ export default function TasksPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ModeTabs label={t('tasks.view')} tabs={tabs} />
-      {inProjects ? (
+      {path === 'daily' ? <TaskDaily /> : path === 'queue' ? (
+        <CaptureQueue
+          back={state?.from === '/tasks' || state?.from === LIST_PATH || state?.from === REPORTS_PATH ? state.from : ZEN_PATH}
+          emptyMessage={t('tasks.queueEmpty')}
+          queryKey={api.CAPTURES_KEY}
+          fetchCaptures={api.fetchCaptures}
+          resultKey={BOARD_QUERY_KEY}
+          doneMessage={t('tasks.addedToBoard')}
+          failedMessage={t('tasks.createFailed')}
+          onCancel={api.cancelCapture}
+        />
+      ) : inProjects ? (
         <Projects projectId={projectId} userId={userId}>
           {projectId && <TaskBoard key={projectId} projectId={projectId} />}
         </Projects>

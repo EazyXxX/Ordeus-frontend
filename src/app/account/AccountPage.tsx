@@ -11,6 +11,7 @@ import type { Color } from '@/lib/colors'
 import { BOARD_QUERY_KEY, fetchBoard } from '@/modules/tasks/api'
 import { AccountAvatar } from './AccountAvatar'
 import { AiSection } from './AiSection'
+import { AccountSelect } from './AccountSelect'
 import { Section } from './Section'
 import {
   changePassword,
@@ -162,8 +163,7 @@ function Settings() {
       {taskCategories === 'backlog' && (
         <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
           {t('account.backlogColumn')}
-          <select
-            className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm text-foreground"
+          <AccountSelect
             disabled={save.isPending || columns.length === 0}
             value={backlog?.id ?? ''}
             onChange={(event) => save.mutate({ ...current, backlogColumnId: event.target.value || null })}
@@ -176,7 +176,7 @@ function Settings() {
                 {column.title}
               </option>
             ))}
-          </select>
+          </AccountSelect>
         </label>
       )}
 
@@ -190,8 +190,7 @@ function Settings() {
 
       <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
         {t('account.doneColumn')}
-        <select
-          className="h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm text-foreground"
+        <AccountSelect
           disabled={save.isPending || columns.length === 0}
           value={done?.id ?? ''}
           onChange={(event) => save.mutate({ ...current, doneColumnId: event.target.value || null })}
@@ -206,7 +205,7 @@ function Settings() {
               {column.title}
             </option>
           ))}
-        </select>
+        </AccountSelect>
         <span className="font-normal">{t('account.doneHint')}</span>
       </label>
     </Section>

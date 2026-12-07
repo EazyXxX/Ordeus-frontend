@@ -67,6 +67,7 @@ export const boardKey = (projectId?: string) => projectId ? [...BOARD_QUERY_KEY,
 export const PROJECTS_PATH = '/tasks/projects'
 export const projectPath = (id: string) => `${PROJECTS_PATH}/${id}`
 export const REPORTS_KEY = ['kanban', 'reports']
+export const TASK_QUEUE_PATH = '/tasks/queue'
 export const CAPTURES_KEY = ['kanban', 'captures']
 
 const BASE = '/api/kanban'
@@ -104,5 +105,21 @@ export const moveCard = (id: string, columnId: string, index: number) =>
 export const fetchCaptures = () => request<Capture[]>(`${BASE}/captures`)
 // The author's date, so words like "tomorrow" mean the day they were written.
 export const createCapture = (text: string) => send('/captures', 'POST', { text, today: localDate(new Date()) })
+export const cancelCapture = (id: string) => send(`/captures/${id}/cancel`, 'POST')
 export const retryCapture = (id: string) => send(`/captures/${id}/retry`, 'POST')
 export const deleteCapture = (id: string) => send(`/captures/${id}`, 'DELETE')
+
+export type DailyTask = {
+  id: string
+  title: string
+  priority: Priority
+  columnTitle: string
+  projectId: string | null
+  projectTitle: string | null
+}
+
+export type DailyTasks = { date: string; today: DailyTask[]; yesterday: DailyTask[] }
+
+export const DAILY_TASKS_KEY = ['kanban', 'daily']
+export const fetchDailyTasks = (timeZone: string) =>
+  request<DailyTasks>(`${BASE}/daily?${new URLSearchParams({ timeZone })}`)

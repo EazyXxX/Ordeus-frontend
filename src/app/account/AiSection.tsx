@@ -14,6 +14,7 @@ import {
   type AiProvider,
   type AiSettings,
 } from './ai'
+import { AccountSelect } from './AccountSelect'
 import { Section } from './Section'
 
 const VENDORS = [
@@ -26,7 +27,6 @@ const VENDORS = [
 ]
 
 const CUSTOM_VENDOR = ''
-const selectClass = 'h-8 w-full rounded-lg border border-input bg-transparent px-2 text-sm'
 const fieldClass = 'flex flex-col gap-1 text-xs font-medium text-muted-foreground'
 
 const SAVE_ERRORS: Record<string, string> = {
@@ -103,8 +103,7 @@ function AiForm({ settings }: { settings: AiSettings }) {
     <form onSubmit={submit} className="flex flex-col gap-3">
       <label className={fieldClass}>
         {t('ai.whichModel')}
-        <select
-          className={selectClass}
+        <AccountSelect
           value={provider}
           onChange={(event) => {
             setProvider(event.target.value as AiProvider)
@@ -113,14 +112,13 @@ function AiForm({ settings }: { settings: AiSettings }) {
         >
           <option value="local">{t('ai.local')}</option>
           <option value="remote">{t('ai.remote')}</option>
-        </select>
+        </AccountSelect>
       </label>
 
       {provider === 'local' && (
         <label className={fieldClass}>
           {t('ai.localModel')}
-          <select
-            className={selectClass}
+          <AccountSelect
             disabled={!settings.local.available}
             value={localModel}
             onChange={(event) => {
@@ -133,7 +131,7 @@ function AiForm({ settings }: { settings: AiSettings }) {
                 {name}
               </option>
             ))}
-          </select>
+          </AccountSelect>
           {!settings.local.available && (
             <span className="font-normal text-destructive">{t('ai.ollamaDown')}</span>
           )}
@@ -144,8 +142,7 @@ function AiForm({ settings }: { settings: AiSettings }) {
         <>
           <label className={fieldClass}>
             {t('ai.vendor')}
-            <select
-              className={selectClass}
+            <AccountSelect
               value={vendor}
               onChange={(event) => {
                 setBaseUrl(event.target.value)
@@ -158,7 +155,7 @@ function AiForm({ settings }: { settings: AiSettings }) {
                   {name}
                 </option>
               ))}
-            </select>
+            </AccountSelect>
           </label>
           <label className={fieldClass}>
             {t('ai.address')}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Trash2 } from 'lucide-react'
+import { ChevronDown, Trash2 } from 'lucide-react'
 
 import { locale, t } from '@/i18n'
 import {
@@ -16,6 +16,14 @@ import {
 import { ColorPicker } from '@/components/ColorPicker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { hasTouchScreen } from '@/lib/utils'
@@ -147,23 +155,39 @@ export function CardDialog({ card, columns, projectId, onClose, onSave, onDelete
           </div>
 
           <aside className="flex flex-col gap-3">
-            {!!projects.data?.length && (
-              <Field label={t('tasks.project')}>
-                <select
-                  className={selectClass}
-                  value={destination}
-                  onChange={(event) => {
-                    setDestination(event.target.value)
+            <div className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+              <span>{t('tasks.project')}</span>
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" aria-label={t('tasks.project')} className="h-8 w-full justify-between px-2 font-normal text-foreground">
+                    <span className="truncate">{destination
+                      ? projects.data?.find(({ id }) => id === destination)?.title ?? t('tasks.project')
+                      : t('tasks.mainBoard')}</span>
+                    <ChevronDown aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuRadioGroup value={destination} onValueChange={(value) => {
+                    setDestination(value)
                     setColumnId(card.columnId)
-                  }}
-                >
-                  <option value="">{t('tasks.mainBoard')}</option>
-                  {projects.data.map((project) => (
-                    <option key={project.id} value={project.id}>{project.title}</option>
-                  ))}
-                </select>
-              </Field>
-            )}
+                  }}>
+                    <DropdownMenuRadioItem value="">{t('tasks.mainBoard')}</DropdownMenuRadioItem>
+                    {projects.data?.map(({ id, title: projectTitle }) => (
+                      <DropdownMenuRadioItem key={id} value={id}>{projectTitle}</DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                  {projects.isPending && <DropdownMenuItem disabled>{t('tasks.loading')}</DropdownMenuItem>}
+                  {projects.isError && (
+                    <DropdownMenuItem onSelect={(event) => {
+                      event.preventDefault()
+                      void projects.refetch()
+                    }}>
+                      {t('tasks.loadFailed')} {t('common.retry')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <Field label={t('tasks.column')}>
               <select className={selectClass} value={targetColumnId ?? ''} disabled={!targetColumnId} onChange={(event) => setColumnId(event.target.value)}>
                 {!targetColumnId && <option value="">{t(destinationBoard.isFetching

@@ -20,7 +20,7 @@ export const CANCELLED_CAPTURE = 'cancelled'
 
 export const isActive = (capture: Capture) => capture.status !== 'failed'
 
-type CapturesOptions = {
+export type CapturesOptions = {
   queryKey: QueryKey
   fetchCaptures: () => Promise<Capture[]>
   // What to refresh once the model finishes a capture.

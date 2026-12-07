@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { t } from '@/i18n'
 import { ZenComposer } from '@/components/zen/ZenComposer'
-import { CAPTURES_KEY, createCapture } from './api'
+import { CAPTURES_KEY, TASK_QUEUE_PATH, createCapture } from './api'
 
 const PLACEHOLDERS = [
   t('tasks.example1'),
@@ -58,6 +58,7 @@ export function TasksZen({ active }: { active: number }) {
       acceptedTitle={t('tasks.accepted')}
       acceptedDescription={t('tasks.acceptedText')}
       active={active}
+      queuePath={TASK_QUEUE_PATH}
       onSubmit={createCapture}
       onSent={() => queryClient.invalidateQueries({ queryKey: CAPTURES_KEY })}
     />
